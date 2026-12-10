@@ -18,6 +18,7 @@ const searchInput = document.getElementById("searchInput");
 const genderFilter = document.getElementById("genderFilter");
 const positionFilter = document.getElementById("positionFilter");
 const locationFilter = document.getElementById("locationFilter");
+const sortOrderFilter = document.getElementById("sortOrderFilter");
 const startDateFilter = document.getElementById("startDateFilter");
 const endDateFilter = document.getElementById("endDateFilter");
 const clearFilters = document.getElementById("clearFilters");
@@ -30,6 +31,9 @@ function getAppTimestampMs(app) {
   const raw = app.timestamp || app.date || app.createdAt || app.submittedAt;
   if (!raw) return null;
   if (typeof raw === "number") return raw;
+  if (typeof raw === "string" && /^\d+$/.test(raw.trim())) {
+    return Number(raw.trim());
+  }
   const parsed = Date.parse(raw);
   return isNaN(parsed) ? null : parsed;
 }
@@ -240,6 +244,20 @@ function applyFilters() {
     return matchesSearch && matchesGender && matchesPos && matchesLoc && matchesDate;
   });
 
+  // 🟢 Sort applications (default: Latest to Older)
+  const sortOrder = sortOrderFilter ? sortOrderFilter.value : "newest";
+  filteredApps.sort((a, b) => {
+    const tsA = getAppTimestampMs(a) ?? 0;
+    const tsB = getAppTimestampMs(b) ?? 0;
+    if (tsA !== tsB) {
+      return sortOrder === "oldest" ? tsA - tsB : tsB - tsA;
+    }
+    // Tie-breaker using Firebase chronological push key
+    const keyA = a.key || "";
+    const keyB = b.key || "";
+    return sortOrder === "oldest" ? keyA.localeCompare(keyB) : keyB.localeCompare(keyA);
+  });
+
   if (filteredApps.length > 0) {
     renderApplications(filteredApps);
   } else {
@@ -252,6 +270,7 @@ searchInput.addEventListener("input", applyFilters);
 genderFilter.addEventListener("change", applyFilters);
 positionFilter.addEventListener("change", applyFilters);
 locationFilter.addEventListener("change", applyFilters);
+if (sortOrderFilter) sortOrderFilter.addEventListener("change", applyFilters);
 if (startDateFilter) startDateFilter.addEventListener("change", applyFilters);
 if (endDateFilter) endDateFilter.addEventListener("change", applyFilters);
 
@@ -260,6 +279,7 @@ clearFilters.addEventListener("click", () => {
   genderFilter.value = "";
   positionFilter.value = "";
   locationFilter.value = "";
+  if (sortOrderFilter) sortOrderFilter.value = "newest";
   if (startDateFilter) startDateFilter.value = "";
   if (endDateFilter) endDateFilter.value = "";
   applyFilters();
